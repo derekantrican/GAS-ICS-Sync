@@ -46,6 +46,8 @@ var defaultAllDayReminder = -1;           // Default reminder for all day events
                                           // See https://github.com/derekantrican/GAS-ICS-Sync/issues/75 for why this is neccessary.
 var overrideVisibility = "";              // Changes the visibility of the event ("default", "public", "private", "confidential"). Anything else will revert to the class value of the ICAL event.
 var addTasks = false;
+var syncFreeBusyOnly = false;             // If true, sync only free/busy availability: every event is created as a private "Busy" block with no title, description, location, organizer or attendees copied over. Useful for restricted employer calendars that only expose free/busy details.
+var freeBusyTitle = "Busy";               // Title used for events synced with syncFreeBusyOnly, and for events whose feed provides no title at all (e.g. free/busy-only feeds)
 
 var emailSummary = false;                 // Will email you when an event is added/modified/removed to your calendar
 var email = "";                           // OPTIONAL: If "emailSummary" is set to true or you want to receive update notifications, you will need to provide your email address
