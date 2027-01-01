@@ -690,7 +690,7 @@ function createEvent(event, calendarTz){
     };
   }
 
-  if (addAttendees && event.hasProperty('attendee')){
+  if (!syncFreeBusyOnly && addAttendees && event.hasProperty('attendee')){
     newEvent.attendees = [];
     for (var att of icalEvent.attendees){
       var mail = parseAttendeeMail(att.toICALString());
@@ -716,7 +716,7 @@ function createEvent(event, calendarTz){
       newEvent.status = status;
   }
 
-  if (event.hasProperty('url') && event.getFirstPropertyValue('url').toString().substring(0,4) == 'http'){
+  if (!syncFreeBusyOnly && event.hasProperty('url') && event.getFirstPropertyValue('url').toString().substring(0,4) == 'http'){
     newEvent.source = callWithBackoff(function() {
           return Calendar.newEventSource();
         }, defaultMaxRetries);
@@ -728,12 +728,19 @@ function createEvent(event, calendarTz){
     //newEvent.sequence = icalEvent.sequence; Currently disabled as it is causing issues with recurrence exceptions
   }
 
-  if (descriptionAsTitles && event.hasProperty('description'))
+  if (syncFreeBusyOnly)
+    newEvent.summary = freeBusyTitle;
+  else if (descriptionAsTitles && event.hasProperty('description'))
     newEvent.summary = icalEvent.description;
-  else if (event.hasProperty('summary'))
+  else if (event.hasProperty('summary') && icalEvent.summary)
     newEvent.summary = icalEvent.summary;
+  else
+    // Free/busy-only feeds (e.g. restricted employer calendars) provide no
+    // event details, so fall back to a plain busy block instead of creating
+    // an event with no title.
+    newEvent.summary = freeBusyTitle;
 
-  if (event.hasProperty('organizer')){
+  if (!syncFreeBusyOnly && event.hasProperty('organizer')){
     var organizerName = event.getFirstProperty('organizer').getParameter('cn');
     var organizerMail = event.getFirstProperty('organizer').getParameter('mailto');
     newEvent.organizer = callWithBackoff(function() {
@@ -749,15 +756,15 @@ function createEvent(event, calendarTz){
     }
   }
 
-  if (addCalToTitle && event.hasProperty('parentCal')){
+  if (!syncFreeBusyOnly && addCalToTitle && event.hasProperty('parentCal')){
     var calName = event.getFirstPropertyValue('parentCal');
     newEvent.summary = "(" + calName + ") " + newEvent.summary;
   }
 
-  if (event.hasProperty('description'))
+  if (!syncFreeBusyOnly && event.hasProperty('description'))
     newEvent.description = icalEvent.description;
 
-  if (event.hasProperty('location'))
+  if (!syncFreeBusyOnly && event.hasProperty('location'))
     newEvent.location = icalEvent.location;
 
   var validVisibilityValues = ["default", "public", "private", "confidential"];
@@ -773,6 +780,13 @@ function createEvent(event, calendarTz){
     var transparency = event.getFirstPropertyValue('transp').toString().toLowerCase();
     if(["opaque", "transparent"].indexOf(transparency) > -1)
       newEvent.transparency = transparency;
+  }
+
+  if (syncFreeBusyOnly){
+    // A free/busy block must actually block the time and must not leak details
+    newEvent.visibility = "private";
+    if (newEvent.transparency != "transparent")
+      newEvent.transparency = "opaque";
   }
 
   if (icalEvent.startDate.isDate){
